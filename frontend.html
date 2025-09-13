@@ -1,0 +1,539 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlantGuard Dashboard</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌿</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+        :root {
+            --bg-light: #f4f7f6;
+            --bg-dark: #1a2a1f;
+            --card-light: #ffffff;
+            --card-dark: #233a2b;
+            --text-light: #1f2937;
+            --text-dark: #e5e7eb;
+            --accent: #22c55e;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+            position: relative;
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='48' viewport='0 0 100 100' style='fill:black;font-size:24px;'><text y='50%'>🍃</text></svg>") 16 0, auto;
+        }
+        
+        a, button, [onclick], input, select {
+             cursor: pointer;
+        }
+
+        /* --- Themes & Base --- */
+        body.light { background-color: var(--bg-light); color: var(--text-light); }
+        .light .card { background-color: var(--card-light); }
+        .light .sidebar { background-color: #ffffff; }
+
+        body.dark { background-color: var(--bg-dark); color: var(--text-dark); }
+        .dark .card { background-color: var(--card-dark); }
+        .dark .sidebar { background-color: #233a2b; }
+        .dark input, .dark table, .dark pre, .dark select { color: var(--text-dark); background-color: #1f2937; }
+        .dark .card-leaf-decoration path { fill: rgba(22, 163, 74, 0.4); }
+
+        .card { border-radius: 1.25rem; position: relative; overflow: hidden; }
+        .sidebar-link.active { background-color: var(--accent); color: white; }
+        .sidebar-link.active i, .sidebar-link.active span { color: white !important; }
+        
+        #auth-container { background-image: url('https://images.unsplash.com/photo-1525923838299-2312b6952827?q=80&w=2574&auto=format&fit=crop'); background-size: cover; background-position: center; }
+        .form-container { backdrop-filter: blur(15px) saturate(150%); -webkit-backdrop-filter: blur(15px) saturate(150%); background-color: rgba(255, 255, 255, 0.4); border-radius: 1.5rem; border: 1px solid rgba(209, 213, 219, 0.3); }
+        .flip-card { background-color: transparent; width: 100%; height: 100%; perspective: 1000px; }
+        .flip-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.8s; transform-style: preserve-3d; }
+        .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+        .flip-card-front, .flip-card-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+        .flip-card-back { transform: rotateY(180deg); }
+
+
+        /* --- Collapsible Sidebar --- */
+        .sidebar { transition: width 0.3s ease-in-out, transform 0.3s ease-in-out; width: 16rem; }
+        .sidebar-link span, .logo-text { transition: opacity 0.2s ease-in-out; }
+        .sidebar-collapsed .sidebar { width: 5.5rem; }
+        .sidebar-collapsed .sidebar-link span, .sidebar-collapsed .logo-text { opacity: 0; pointer-events: none; width: 0; }
+        .sidebar-collapsed .sidebar-link, .sidebar-collapsed .logo-container { justify-content: center; }
+        .sidebar-link .tooltip { position: absolute; left: 5.5rem; background-color: #1f2937; color: white; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: 0.875rem; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; transform: translateX(-10px); }
+        .sidebar-collapsed .sidebar-link:hover .tooltip { opacity: 1; transform: translateX(0); }
+        
+        @media (max-width: 1024px) {
+            .sidebar { position: fixed; left: 0; top: 0; height: 100%; z-index: 40; transform: translateX(-100%); }
+            #app-container.sidebar-mobile-open .sidebar { transform: translateX(0); }
+            #app-container.sidebar-mobile-open .mobile-overlay { display: block; }
+            .sidebar-toggle { display: block; position: fixed; top: 1.5rem; left: 1.5rem; z-index: 50; }
+        }
+
+        /* --- Other Animations & Effects --- */
+        .leaf-particle-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; z-index: 0; }
+        .leaf-particle { position: absolute; font-size: 1.5rem; color: rgba(34, 197, 94, 0.3); opacity: 0; animation: leafFloat 20s infinite linear; filter: blur(0.5px); }
+        @keyframes leafFloat { 0% { transform: translateY(100vh) rotate(0deg); opacity: 0; } 10% { opacity: 0.8; } 80% { opacity: 0.8; } 100% { transform: translateY(-10vh) rotate(720deg); opacity: 0; } }
+        body.dark .leaf-particle { color: rgba(16, 185, 129, 0.2); }
+        .card-leaf-decoration { position: absolute; top: 0; right: 0; width: 100px; height: 100px; pointer-events: none; opacity: 0.2; }
+        .vine-border { position: absolute; top: 50%; left: 0; transform: translateY(-50%); width: 80px; height: 90%; pointer-events: none; opacity: 0.08; }
+        body.dark .vine-border path { fill: var(--accent); }
+        .modal, #tip-screen { transition: opacity 0.5s ease; }
+        .skeleton { animation: skeleton-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+        .skeleton-card { background-color: #e5e7eb; }
+        .dark .skeleton-card { background-color: #374151; }
+    </style>
+</head>
+<body class="light">
+
+    <div id="leaf-particle-container" class="leaf-particle-container"></div>
+    <div id="tip-screen" class="hidden fixed inset-0 z-50 flex items-center justify-center text-center p-8" style="background-color: var(--bg-light);">
+        <div class="max-w-xl">
+            <i class='bx bxs-bulb text-7xl text-yellow-400'></i>
+            <h2 class="text-4xl font-bold mt-4">Tip of the Day</h2>
+            <p id="tip-text" class="text-xl mt-4 text-gray-600 dark:text-gray-300">Loading tip...</p>
+        </div>
+    </div>
+
+    <div id="auth-container" class="min-h-screen flex items-center justify-center relative z-10">
+        <div class="w-full max-w-md h-[550px]">
+            <div class="flip-card" id="flip-card">
+                <div class="flip-card-inner">
+                    <!-- Login Form -->
+                    <div class="flip-card-front">
+                        <div class="form-container p-8 md:p-12 h-full flex flex-col justify-center">
+                            <div class="text-center mb-8"><i class='bx bxs-leaf text-6xl text-green-800'></i><h1 class="text-3xl font-bold text-green-900 mt-2">Welcome Back</h1><p class="text-gray-700">Login to continue your journey</p></div>
+                            <div class="space-y-5">
+                                <input id="login-username" type="text" placeholder="Username" class="w-full p-3 bg-white/50 rounded-lg border border-white/30 focus:outline-none focus:ring-2 focus:ring-green-600">
+                                <input id="login-password" type="password" placeholder="Password" class="w-full p-3 bg-white/50 rounded-lg border border-white/30 focus:outline-none focus:ring-2 focus:ring-green-600">
+                                <button onclick="login()" class="w-full p-3 bg-green-700 text-white rounded-lg font-semibold hover:bg-green-800 transition-colors">Login</button>
+                            </div>
+                            <p class="text-center text-sm text-gray-700 mt-6">Don't have an account? <a href="#" onclick="flipToRegister()" class="font-semibold text-green-800 hover:underline">Register here</a></p>
+                        </div>
+                    </div>
+                    <!-- Registration Form -->
+                    <div class="flip-card-back">
+                        <div class="form-container p-8 md:p-12 h-full flex flex-col justify-center">
+                            <div class="text-center mb-8"><i class='bx bxs-florist text-6xl text-green-800'></i><h1 class="text-3xl font-bold text-green-900 mt-2">Create Account</h1><p class="text-gray-700">Start your journey with us</p></div>
+                            <div class="space-y-5">
+                                <input id="reg-username" type="text" placeholder="Choose a Username" class="w-full p-3 bg-white/50 rounded-lg border border-white/30 focus:outline-none focus:ring-2 focus:ring-green-600">
+                                <input id="reg-email" type="email" placeholder="Your Email" class="w-full p-3 bg-white/50 rounded-lg border border-white/30 focus:outline-none focus:ring-2 focus:ring-green-600">
+                                <input id="reg-password" type="password" placeholder="Create a Password" class="w-full p-3 bg-white/50 rounded-lg border border-white/30 focus:outline-none focus:ring-2 focus:ring-green-600">
+                                <button onclick="register()" class="w-full p-3 bg-green-700 text-white rounded-lg font-semibold hover:bg-green-800 transition-colors">Register</button>
+                            </div>
+                            <p class="text-center text-sm text-gray-700 mt-6">Already have an account? <a href="#" onclick="flipToLogin()" class="font-semibold text-green-800 hover:underline">Login here</a></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="dashboard-container" class="hidden relative z-10">
+        <div id="mobile-overlay" class="hidden lg:hidden fixed inset-0 bg-black bg-opacity-50 z-30" onclick="toggleSidebar()"></div>
+        <button onclick="toggleSidebar()" class="sidebar-toggle hidden p-2 rounded-full bg-white/50 dark:bg-black/50 backdrop-blur-sm">
+            <i class='bx bx-menu text-2xl'></i>
+        </button>
+        <div id="app-container" class="flex h-screen">
+            <aside class="sidebar flex-shrink-0 p-4 flex flex-col justify-between shadow-lg">
+                <div class="h-full flex flex-col">
+                    <div class="logo-container flex items-center justify-between px-2 mb-8 h-10 flex-shrink-0">
+                        <a href="#" class="relative text-3xl font-bold tracking-wider whitespace-nowrap logo-text" style="color: var(--text-color);">
+                            <svg aria-hidden="true" class="absolute -top-3 -left-4 w-10 h-10 text-green-500" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M15.25,8.25a.75.75,0,0,0,-1.5,0v2.51a3.5,3.5,0,0,1,-3.25,3.49v-2.5a.75.75,0,0,0,-1.5,0v2.5a3.5,3.5,0,0,1,-3.25-3.49V8.25a.75.75,0,0,0,-1.5,0v2.51c0,2.68,2.04,4.9,4.75,4.99V16a.75.75,0,0,0,1.5,0v-.25c2.71-.1,4.75-2.31,4.75-4.99V8.25Z" clip-rule="evenodd" /><path fill-rule="evenodd" d="M10,2a.75.75,0,0,1,.75.75v10.5a.75.75,0,0,1-1.5,0V2.75A.75.75,0,0,1,10,2Z" clip-rule="evenodd" /></svg>
+                            <span class="relative z-10">P</span>lantGuard
+                        </a>
+                        <button onclick="toggleSidebar()" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
+                            <i class='bx bx-menu text-2xl'></i>
+                        </button>
+                    </div>
+                    <nav class="space-y-2 overflow-y-auto">
+                        <a href="#dashboard" onclick="showSection('dashboard')" class="sidebar-link relative active flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-green-500 hover:text-white"><i class='bx bxs-dashboard text-2xl text-gray-500'></i><span class="font-semibold whitespace-nowrap">Dashboard</span><span class="tooltip">Dashboard</span></a>
+                        <a href="#history" onclick="showSection('history')" class="sidebar-link relative flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-green-500 hover:text-white"><i class='bx bx-history text-2xl text-gray-500'></i><span class="font-semibold whitespace-nowrap">History Logs</span><span class="tooltip">History Logs</span></a>
+                        <a href="#controls" onclick="showSection('controls')" class="sidebar-link relative flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-green-500 hover:text-white"><i class='bx bxs-droplet-half text-2xl text-gray-500'></i><span class="font-semibold whitespace-nowrap">Manual Controls</span><span class="tooltip">Manual Controls</span></a>
+                        <a href="#hardware" onclick="showSection('hardware')" class="sidebar-link relative flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-green-500 hover:text-white"><i class='bx bxs-chip text-2xl text-gray-500'></i><span class="font-semibold whitespace-nowrap">Hardware</span><span class="tooltip">Hardware</span></a>
+                    </nav>
+                </div>
+                <div class="flex-shrink-0">
+                    <a href="#settings" onclick="showSection('settings')" class="sidebar-link relative flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-green-500 hover:text-white"><i class='bx bxs-cog text-2xl text-gray-500'></i><span class="font-semibold whitespace-nowrap">Settings</span><span class="tooltip">Settings</span></a>
+                    <a href="#" onclick="logout()" class="sidebar-link relative flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-red-500 hover:text-white mt-2"><i class='bx bx-log-out text-2xl text-gray-500'></i><span class="font-semibold whitespace-nowrap">Logout</span><span class="tooltip">Logout</span></a>
+                </div>
+            </aside>
+
+            <main class="flex-1 p-6 lg:p-8 overflow-y-auto relative">
+                <section id="dashboard-section">
+                    <div id="skeleton-loader"><div class="flex justify-between items-center mb-6"><div class="space-y-2"><div class="skeleton skeleton-card h-9 w-72 rounded-lg"></div><div class="skeleton skeleton-card h-5 w-48 rounded-md"></div></div><div class="skeleton skeleton-card h-24 w-72 rounded-2xl"></div></div><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-6"><div class="skeleton skeleton-card h-24 rounded-2xl"></div><div class="skeleton skeleton-card h-24 rounded-2xl"></div><div class="skeleton skeleton-card h-24 rounded-2xl"></div><div class="skeleton skeleton-card h-24 rounded-2xl"></div><div class="skeleton skeleton-card h-24 rounded-2xl"></div></div><div class="skeleton skeleton-card h-96 w-full rounded-2xl"></div></div>
+                    <div id="dashboard-content" class="hidden">
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
+                            <div><h1 id="greeting-text" class="text-3xl font-bold">Good Morning!</h1><p class="text-gray-500 dark:text-gray-400" id="current-date">--</p></div>
+                            <div class="flex flex-wrap gap-4 justify-start xl:justify-end">
+                                <div id="plant-profile-container" class="relative w-full sm:w-64">
+                                    <label class="block text-sm font-medium text-gray-500 dark:text-gray-400">Current Profile</label>
+                                    <input type="text" id="plant-search-input" placeholder="Search for a plant..." class="w-full p-2 mt-1 border rounded-lg bg-gray-50 dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-green-500">
+                                    <div id="plant-dropdown" class="hidden absolute w-full bg-white dark:bg-gray-800 shadow-lg rounded-lg mt-1 max-h-60 overflow-y-auto z-20"></div>
+                                </div>
+                                <div class="card p-4 flex items-center gap-4 shadow-lg"><i id="weather-icon" class='bx bx-cloud text-5xl text-gray-400'></i><div><h3 id="weather-temp" class="text-2xl font-bold">--°C</h3><p id="weather-desc" class="text-gray-500 dark:text-gray-400 text-sm">Loading...</p></div><div class="border-l border-gray-200 dark:border-gray-600 pl-4 ml-2 text-sm"><p>Humidity: <b id="weather-humidity">--%</b></p><p>Wind: <b id="weather-wind">-- km/h</b></p><p class="font-semibold mt-1" id="weather-city">--</p></div></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-6">
+                            <div id="health-card" class="card p-6 flex flex-col items-center justify-center text-center"><i id="health-icon" class='bx bx-loader-alt bx-spin text-6xl text-gray-400'></i><h3 id="health-score" class="text-4xl font-bold mt-2">--%</h3><p id="health-status" class="font-semibold text-gray-400">Calculating...</p></div>
+                            <div class="card p-6 flex items-center gap-4"><i class='bx bxs-thermometer text-5xl text-red-500'></i><div><p class="text-gray-400">Temperature</p><h3 id="temp-val" class="text-3xl font-bold">--°C</h3></div></div>
+                            <div class="card p-6 flex items-center gap-4"><i class='bx bxs-droplet text-5xl text-blue-500'></i><div><p class="text-gray-400">Humidity</p><h3 id="hum-val" class="text-3xl font-bold">--%</h3></div></div>
+                            <div class="card p-6 flex items-center gap-4"><i class='bx bxs-florist text-5xl text-yellow-600'></i><div><p class="text-gray-400">Soil Moisture</p><h3 id="soil-val" class="text-3xl font-bold">--%</h3></div></div>
+                            <div class="card p-6 flex items-center gap-4"><i class='bx bxs-sun text-5xl text-yellow-400'></i><div><p class="text-gray-400">Light Intensity</p><h3 id="light-val" class="text-3xl font-bold">-- lux</h3></div></div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div class="lg:col-span-2 card p-6"><h3 class="text-xl font-semibold mb-4">📊 Live Sensor Data</h3><div class="h-80"><canvas id="live-chart"></canvas></div></div>
+                            <div class="space-y-6">
+                                <div class="card p-6"><h3 class="text-xl font-semibold mb-2">📷 Last Snapshot</h3><img id="last-snapshot-img" src="https://placehold.co/400x300/e2e8f0/e2e8f0?text=Waiting+for+image..." alt="Last plant snapshot" class="rounded-lg mb-2 cursor-pointer transition-transform hover:scale-105" onclick="openModal(this.src)"><p class="text-sm text-gray-400">Captured: <span id="last-snapshot-time">--</span></p></div>
+                                <div class="card p-6"><h3 class="text-xl font-semibold mb-2">🚨 Notifications</h3><ul id="notifications-list" class="space-y-2 text-sm max-h-24 overflow-y-auto"><li class="text-gray-400">No new notifications.</li></ul></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <section id="history-section" class="hidden">
+                    <h1 class="text-3xl font-bold mb-6">History Logs</h1>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="card p-6"><h3 class="text-xl font-semibold mb-4">📅 Sensor Data History</h3><div class="max-h-96 overflow-y-auto"><table class="w-full text-left text-sm"><thead class="border-b-2"><tr><th class="p-2">Time</th><th>Temp</th><th>Humid</th><th>Soil</th><th>Light</th></tr></thead><tbody id="sensor-history-body"></tbody></table></div></div>
+                        <div class="card p-6"><h3 class="text-xl font-semibold mb-4">💧 Sprinkler Log</h3><div class="max-h-96 overflow-y-auto"><table class="w-full text-left text-sm"><thead class="border-b-2"><tr><th class="p-2">Time</th><th>Duration</th><th>Reason</th></tr></thead><tbody id="sprinkler-log-body"></tbody></table></div></div>
+                    </div>
+                    <div class="card p-6 mt-6"><h3 class="text-xl font-semibold mb-4">📸 Image History</h3><div id="image-history-gallery" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4"><div class="text-gray-400 col-span-full text-center p-8"><i class='bx bx-image-alt text-5xl mb-2'></i><p>No images received yet.</p></div></div></div>
+                </section>
+
+                <section id="controls-section" class="hidden">
+                    <h1 class="text-3xl font-bold mb-6">Manual System Controls</h1>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="card p-8"><h3 class="text-xl font-semibold mb-4">💧 Manual Sprinkler Trigger</h3><p class="text-gray-400 mb-4">Activate the pesticide/water sprinkler for a specific duration.</p><div class="flex items-center gap-2"><input id="spray-duration" type="number" value="5" class="w-full p-3 rounded-lg border focus:outline-none focus:ring-2 focus:ring-green-600"><button onclick="manualSpray()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition">Trigger Now</button></div></div>
+                        <div class="card p-8"><h3 class="text-xl font-semibold mb-4">🔄 System Health & Restart</h3><div class="flex items-center justify-between mb-4"><div class="flex items-center gap-2"><div id="system-status-indicator" class="w-4 h-4 rounded-full bg-yellow-400"></div><span id="system-status-text">Connecting...</span></div><span class="text-sm text-gray-400">Last update: <span id="last-update-time">--</span></span></div><button onclick="alert('System restart command sent!')" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-lg transition">Restart ESP32 System</button></div>
+                    </div>
+                </section>
+                
+                <section id="hardware-section" class="hidden">
+                    <h1 class="text-3xl font-bold mb-6">Hardware Integration (ESP32)</h1>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="space-y-6">
+                            <div class="card p-6"><h3 class="text-xl font-semibold mb-4">Connection Status</h3><div class="flex items-center justify-between"><div class="flex items-center gap-3"><div id="hardware-status-indicator" class="w-5 h-5 rounded-full bg-gray-400"></div><span id="hardware-status-text" class="font-semibold text-lg">Offline</span></div><span class="text-sm text-gray-400">Last seen: <b id="hardware-last-seen">Never</b></span></div></div>
+                            <div class="card p-6"><h3 class="text-xl font-semibold mb-4">Your Device Credentials</h3><p class="text-sm text-gray-400 mb-4">Use these values in your ESP32 code to authenticate with the dashboard.</p><div class="space-y-3"><div><label class="font-semibold">API Endpoint URL</label><div class="flex items-center gap-2 mt-1"><input id="api-endpoint" readonly value="https://your-backend.com/api/data" class="w-full p-2 bg-gray-100 dark:bg-gray-800 rounded-lg border"><button onclick="copyToClipboard('https://your-backend.com/api/data')" class="p-2 bg-gray-200 dark:bg-gray-700 rounded-lg hover:bg-gray-300">Copy</button></div></div><div><label class="font-semibold">Device ID</label><div class="flex items-center gap-2 mt-1"><input id="device-id" readonly class="w-full p-2 bg-gray-100 dark:bg-gray-800 rounded-lg border"><button onclick="copyToClipboard(document.getElementById('device-id').value)" class="p-2 bg-gray-200 dark:bg-gray-700 rounded-lg hover:bg-gray-300">Copy</button></div></div><div><label class="font-semibold">API Key</label><div class="flex items-center gap-2 mt-1"><input id="api-key" readonly class="w-full p-2 bg-gray-100 dark:bg-gray-800 rounded-lg border"><button onclick="copyToClipboard(document.getElementById('api-key').value)" class="p-2 bg-gray-200 dark:bg-gray-700 rounded-lg hover:bg-gray-300">Copy</button></div></div></div></div>
+                        </div>
+                        <div class="card p-6"><h3 class="text-xl font-semibold mb-4">Sample ESP32 Code (Arduino)</h3><p class="text-sm text-gray-400 mb-4">This is a basic example to get you started. You will need the `ArduinoJson` library.</p><div class="relative"><button onclick="copyToClipboard(document.getElementById('esp32-code').textContent)" class="absolute top-2 right-2 bg-gray-700 text-white text-xs px-2 py-1 rounded hover:bg-gray-800">Copy Code</button><pre id="esp32-code" class="w-full p-4 rounded-lg text-xs overflow-x-auto h-96"><code>// Required Libraries:\n// - WiFi\n// - HTTPClient\n// - ArduinoJson (Install from Library Manager)\n\n#include <WiFi.h>\n#include <HTTPClient.h>\n#include <ArduinoJson.h>\n\n// --- WiFi Credentials ---\nconst char* ssid = "YOUR_WIFI_SSID";\nconst char* password = "YOUR_WIFI_PASSWORD";\n\n// --- API Details ---\nconst char* serverName = "https://your-backend.com/api/data"; // Use API Endpoint from dashboard\nconst char* deviceId = "YOUR_DEVICE_ID"; // Use Device ID from dashboard\nconst char* apiKey = "YOUR_API_KEY"; // Use API Key from dashboard\n\nvoid setup() {\n  Serial.begin(115200);\n  \n  WiFi.begin(ssid, password);\n  Serial.println("Connecting to WiFi...");\n  while (WiFi.status() != WL_CONNECTED) {\n    delay(500);\n    Serial.print(".");\n  }\n  Serial.println("\\nConnected to WiFi!");\n}\n\nvoid loop() {\n  if (WiFi.status() == WL_CONNECTED) {\n    HTTPClient http;\n    http.begin(serverName);\n    http.addHeader("Content-Type", "application/json");\n\n    // Create JSON document\n    StaticJsonDocument<200> doc;\n\n    // Simulate sensor readings\n    doc["deviceId"] = deviceId;\n    doc["apiKey"] = apiKey;\n    doc["temperature"] = random(25, 35);\n    doc["humidity"] = random(50, 75);\n    doc["soilMoisture"] = random(40, 80);\n    doc["light"] = random(700, 1200);\n\n    String requestBody;\n    serializeJson(doc, requestBody);\n\n    // Send POST request\n    int httpResponseCode = http.POST(requestBody);\n\n    if (httpResponseCode > 0) {\n      String response = http.getString();\n      Serial.print("HTTP Response code: ");\n      Serial.println(httpResponseCode);\n      Serial.print("Response: ");\n      Serial.println(response);\n    } else {\n      Serial.print("Error on sending POST: ");\n      Serial.println(httpResponseCode);\n    }\n\n    http.end();\n  } else {\n    Serial.println("WiFi Disconnected");\n  }\n\n  delay(10000); // Send data every 10 seconds\n}</code></pre></div></div>
+                    </div>
+                </section>
+                
+                <section id="settings-section" class="hidden">
+                    <h1 class="text-3xl font-bold mb-6">Settings</h1>
+                    <div class="max-w-2xl mx-auto card p-8">
+                         <div class="space-y-6">
+                            <div class="flex justify-between items-center p-4 rounded-lg border"><span>Enable Dark Mode</span><label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" id="dark-mode-toggle" class="sr-only peer"><div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600"></div></label></div>
+                            <div class="flex justify-between items-center p-4 rounded-lg border"><span>Enable Email Alerts</span><label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" class="sr-only peer" checked><div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600"></div></label></div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+    
+    <div id="image-modal" class="hidden fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50" onclick="closeModal()">
+        <span class="absolute top-4 right-6 text-white text-5xl font-bold cursor-pointer">&times;</span>
+        <img id="modal-img" src="" alt="Full-size snapshot" class="max-w-[90vw] max-h-[90vh] rounded-lg" onclick="event.stopPropagation()">
+    </div>
+
+    <script>
+        // --- STATE & CONFIG ---
+        let liveChart;
+        let currentTheme = localStorage.getItem('theme') || 'light';
+        let currentData = { temperature: 0, humidity: 0, soilMoisture: 0, light: 0 };
+        const plantProfiles = { "Default (General)": { temp: [18, 29], humidity: [50, 70], soil: [40, 80] }, "Tomato": { temp: [21, 27], humidity: [65, 85], soil: [60, 80] }, "Orchid": { temp: [24, 29], humidity: [40, 70], soil: [30, 50] }, "Rose": { temp: [15, 24], humidity: [60, 70], soil: [50, 70] }, "Basil": { temp: [20, 30], humidity: [60, 80], soil: [50, 70] }, "Cactus": { temp: [25, 38], humidity: [10, 30], soil: [10, 30] }, "Fern": { temp: [18, 24], humidity: [70, 90], soil: [60, 80] }, "Lavender": { temp: [15, 25], humidity: [30, 50], soil: [20, 40] }, "Lettuce": { temp: [15, 20], humidity: [60, 80], soil: [50, 70] }, "Mint": { temp: [15, 25], humidity: [70, 90], soil: [60, 80] }, "Potato": { temp: [15, 20], humidity: [80, 90], soil: [60, 70] }, "Strawberry": { temp: [15, 26], humidity: [60, 75], soil: [50, 65] }, "Succulent": { temp: [20, 30], humidity: [10, 40], soil: [10, 30] }, "Wheat": { temp: [21, 24], humidity: [50, 60], soil: [40, 50] }, };
+        let activeProfile = plantProfiles["Default (General)"];
+        const plantCareTips = [ "Most houseplants prefer indirect sunlight. Direct sun can scorch their leaves.", "It's better to under-water than over-water. Check the top inch of soil; if it's dry, it's time to water.", "Rotating your plants every few weeks ensures all sides get equal light for even growth." ];
+        let registeredUsers = [];
+        let imageGallery = [];
+        
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            applyTheme(currentTheme);
+            document.getElementById('dark-mode-toggle').checked = currentTheme === 'dark';
+            document.getElementById('dark-mode-toggle').addEventListener('change', toggleTheme);
+            createLeafParticles();
+            if (localStorage.getItem('sidebarCollapsed') === 'true') {
+                document.getElementById('app-container').classList.add('sidebar-collapsed');
+            }
+            const searchInput = document.getElementById('plant-search-input');
+            const dropdown = document.getElementById('plant-dropdown');
+            searchInput.addEventListener('keyup', () => populatePlantDropdown(searchInput.value));
+            searchInput.addEventListener('focus', () => dropdown.classList.remove('hidden'));
+            document.addEventListener('click', (e) => {
+                const profileContainer = document.getElementById('plant-profile-container');
+                if (profileContainer && !profileContainer.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+        });
+
+        // --- AUTHENTICATION & PAGE FLOW ---
+        function login() {
+            const usernameInput = document.getElementById('login-username');
+            const passwordInput = document.getElementById('login-password');
+            let username = usernameInput.value.trim();
+            let password = passwordInput.value.trim();
+            if (!username || !password) { alert('Please enter username and password.'); return; }
+            if (registeredUsers.length === 0) { // Default user for first run
+                registeredUsers.push({username: 'farmer', password: '123'});
+            }
+            const user = registeredUsers.find(u => u.username === username);
+            if (user && user.password === password) {
+                document.getElementById('auth-container').classList.add('hidden');
+                const tipScreen = document.getElementById('tip-screen');
+                tipScreen.style.opacity = '1';
+                tipScreen.classList.remove('hidden');
+                document.getElementById('tip-text').innerText = plantCareTips[Math.floor(Math.random() * plantCareTips.length)];
+                initDashboard(username);
+                setTimeout(() => {
+                    tipScreen.style.opacity = '0';
+                    setTimeout(() => {
+                        tipScreen.classList.add('hidden');
+                        document.getElementById('dashboard-container').classList.remove('hidden');
+                    }, 500);
+                }, 4000);
+            } else {
+                alert('Invalid username or password.');
+            }
+        }
+        function register() {
+            const usernameInput = document.getElementById('reg-username');
+            const passwordInput = document.getElementById('reg-password');
+            let username = usernameInput.value.trim();
+            let password = passwordInput.value.trim();
+            if (!username || !password) { alert('Please fill out all fields.'); return; }
+            if (registeredUsers.some(u => u.username === username)) { alert('Username is already taken. Please choose another one.'); return; }
+            registeredUsers.push({ username, password });
+            alert('Registration successful! You can now log in.');
+            flipToLogin();
+        }
+        function logout() { location.reload(); }
+        
+        function initDashboard(username) {
+            setTimeout(() => {
+                document.getElementById('skeleton-loader').classList.add('hidden');
+                document.getElementById('dashboard-content').classList.remove('hidden');
+                // Removed the mock data interval. The dashboard now waits for handleRealData().
+            }, 1500);
+            initChart();
+            fetchWeather();
+            document.getElementById('greeting-text').innerText = `Good Morning, ${username}!`;
+            document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            generateDeviceCredentials();
+            populatePlantDropdown();
+            selectPlant("Default (General)");
+        }
+        
+        // --- SIDEBAR TOGGLE ---
+        function toggleSidebar() {
+            const appContainer = document.getElementById('app-container');
+            appContainer.classList.toggle('sidebar-collapsed');
+            localStorage.setItem('sidebarCollapsed', appContainer.classList.contains('sidebar-collapsed'));
+        }
+
+        // --- UI & NAVIGATION ---
+        function showSection(sectionId) {
+            ['dashboard', 'history', 'controls', 'settings', 'hardware'].forEach(id => {
+                document.getElementById(`${id}-section`).classList.add('hidden');
+            });
+            document.getElementById(`${sectionId}-section`).classList.remove('hidden');
+            document.querySelectorAll('.sidebar-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href') === `#${sectionId}`) {
+                    link.classList.add('active');
+                }
+            });
+            if (window.innerWidth < 1024) { // Close mobile sidebar on navigation
+                 document.getElementById('app-container').classList.remove('sidebar-mobile-open');
+            }
+        }
+        function flipToRegister() { document.getElementById('flip-card').classList.add('flipped'); }
+        function flipToLogin() { document.getElementById('flip-card').classList.remove('flipped'); }
+
+        // --- THEME & PROFILES ---
+        function applyTheme(theme) { document.body.className = theme; localStorage.setItem('theme', theme); currentTheme = theme; if (liveChart) updateChartTheme(); }
+        function toggleTheme() { applyTheme(document.body.classList.contains('light') ? 'dark' : 'light'); }
+        function populatePlantDropdown(filter = '') {
+            const dropdown = document.getElementById('plant-dropdown');
+            dropdown.innerHTML = '';
+            const filteredPlants = Object.keys(plantProfiles).filter(p => p.toLowerCase().includes(filter.toLowerCase()));
+            filteredPlants.forEach(plantName => {
+                const item = document.createElement('a');
+                item.href = "#";
+                item.textContent = plantName;
+                item.className = "block px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700";
+                item.onclick = (e) => { e.preventDefault(); selectPlant(plantName); };
+                dropdown.appendChild(item);
+            });
+        }
+        function selectPlant(plantName) {
+            document.getElementById('plant-search-input').value = plantName;
+            document.getElementById('plant-dropdown').classList.add('hidden');
+            activeProfile = plantProfiles[plantName];
+            if(currentData.temperature !== 0) {
+                updateHealthScoreUI(calculateHealthScore(currentData));
+            }
+        }
+
+        // --- CHARTING ---
+        function initChart() {
+            const ctx = document.getElementById('live-chart').getContext('2d');
+            liveChart = new Chart(ctx, { type: 'line', data: { labels: [], datasets: [ { label: 'Temp', data: [], borderColor: '#ef4444', tension: 0.3, pointRadius: 0 }, { label: 'Humidity', data: [], borderColor: '#3b82f6', tension: 0.3, pointRadius: 0 }, { label: 'Soil', data: [], borderColor: '#eab308', tension: 0.3, pointRadius: 0 }, { label: 'Light', data: [], borderColor: '#f97316', tension: 0.3, pointRadius: 0 } ] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { grid: { color: currentTheme === 'dark' ? '#374151' : '#e5e7eb' } } } } });
+            updateChartTheme();
+        }
+        function updateChartTheme() {
+            const isDark = currentTheme === 'dark';
+            const color = isDark ? '#e5e7eb' : '#1f2937';
+            liveChart.options.scales.x.ticks.color = color;
+            liveChart.options.scales.y.ticks.color = color;
+            liveChart.options.plugins.legend.labels.color = color;
+            liveChart.options.scales.y.grid.color = isDark ? '#374151' : '#e5e7eb';
+            liveChart.update();
+        }
+
+        // --- REAL DATA HANDLING ---
+        function handleRealData(data) {
+            const { temperature, humidity, soilMoisture, light } = data;
+            const now = new Date();
+            const timeLabel = now.toLocaleTimeString();
+            currentData = data;
+            animateValue('temp-val', data.temperature);
+            animateValue('hum-val', data.humidity);
+            animateValue('soil-val', data.soilMoisture);
+            animateValue('light-val', data.light, true);
+            updateHealthScoreUI(calculateHealthScore(data));
+            ['system-status-indicator', 'hardware-status-indicator'].forEach(id => document.getElementById(id).className = 'w-5 h-5 rounded-full bg-green-500 animate-pulse');
+            ['system-status-text', 'hardware-status-text'].forEach(id => document.getElementById(id).innerText = 'Online');
+            ['last-update-time', 'hardware-last-seen'].forEach(id => document.getElementById(id).innerText = timeLabel);
+            liveChart.data.labels.push(timeLabel);
+            liveChart.data.datasets[0].data.push(temperature);
+            liveChart.data.datasets[1].data.push(humidity);
+            liveChart.data.datasets[2].data.push(soilMoisture);
+            liveChart.data.datasets[3].data.push(light);
+            if (liveChart.data.labels.length > 20) { liveChart.data.labels.shift(); liveChart.data.datasets.forEach(ds => ds.data.shift()); }
+            liveChart.update();
+            document.getElementById('sensor-history-body').insertAdjacentHTML('afterbegin', `<tr><td class="p-2">${timeLabel}</td><td>${temperature}°</td><td>${humidity}%</td><td>${soilMoisture}%</td><td>${light}</td></tr>`);
+        }
+        
+        function calculateHealthScore(data) {
+            let score = 100;
+            if (data.temperature < activeProfile.temp[0] || data.temperature > activeProfile.temp[1]) score -= 33.3;
+            if (data.humidity < activeProfile.humidity[0] || data.humidity > activeProfile.humidity[1]) score -= 33.3;
+            if (data.soilMoisture < activeProfile.soil[0] || data.soilMoisture > activeProfile.soil[1]) score -= 33.3;
+            score = Math.max(0, Math.round(score));
+            let status, color, icon;
+            if (score >= 85) { status = 'Excellent'; color = 'text-green-500'; icon = 'bx-happy-heart-eyes'; }
+            else if (score >= 60) { status = 'Good'; color = 'text-yellow-500'; icon = 'bx-happy-alt'; }
+            else { status = 'Warning'; color = 'text-red-500'; icon = 'bx-sad'; }
+            return { score, status, color, icon };
+        }
+        
+        function updateHealthScoreUI({score, status, color, icon}) {
+            document.getElementById('health-score').innerText = `${score}%`;
+            const statusEl = document.getElementById('health-status');
+            statusEl.innerText = status;
+            statusEl.className = `font-semibold ${color}`;
+            document.getElementById('health-icon').className = `bx ${icon} text-6xl ${color}`;
+        }
+        
+        function animateValue(id, end, isInt = false) {
+            const element = document.getElementById(id);
+            const start = parseFloat(element.textContent) || 0;
+            const duration = 500;
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                const value = progress * (end - start) + start;
+                element.textContent = isInt ? Math.floor(value) : value.toFixed(1);
+                if (progress < 1) window.requestAnimationFrame(step);
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        function addNotification(message) {
+            const list = document.getElementById('notifications-list');
+            if (list.children[0]?.innerText.includes('No new notifications')) list.innerHTML = '';
+            const item = document.createElement('li');
+            item.className = 'p-2 rounded-lg bg-yellow-100 dark:bg-yellow-500/20 text-yellow-800 dark:text-yellow-300 cursor-pointer hover:bg-yellow-200';
+            item.innerText = message;
+            item.onclick = () => showSection('history');
+            list.prepend(item);
+        }
+
+        function createLeafParticles() {
+            const container = document.getElementById('leaf-particle-container');
+            const leafEmojis = ['🌿', '🍃', '🌱', '☘️'];
+            for (let i = 0; i < 30; i++) {
+                const leaf = document.createElement('div');
+                leaf.className = 'leaf-particle';
+                leaf.textContent = leafEmojis[Math.floor(Math.random() * leafEmojis.length)];
+                leaf.style.left = `${Math.random() * 100}vw`;
+                leaf.style.animationDuration = `${15 + Math.random() * 10}s`;
+                leaf.style.animationDelay = `${Math.random() * 15}s`;
+                container.appendChild(leaf);
+            }
+        }
+        
+        async function fetchWeather() {
+            const apiKey = '405aa3ba9bf38d8ea04f974bedfca150';
+            const getWeatherData = async (url, cityName = null) => {
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error('Weather data not found');
+                    const data = await response.json();
+                    const weatherData = { temp: Math.round(data.main.temp), description: data.weather[0].main, icon: getWeatherIcon(data.weather[0].id), humidity: data.main.humidity, wind: Math.round(data.wind.speed * 3.6), name: cityName || data.name };
+                    updateWeatherUI(weatherData);
+                } catch (error) { console.error("Failed to fetch weather data:", error); document.getElementById('weather-desc').innerText = 'Weather unavailable'; }
+            };
+            const locationSuccess = (position) => {
+                const { latitude, longitude } = position.coords;
+                const url = `https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&appid=${apiKey}&units=metric`;
+                getWeatherData(url);
+            };
+            const locationError = () => {
+                console.warn("Geolocation failed or was denied. Defaulting to Delhi.");
+                const url = `https://api.openweathermap.org/data/2.5/weather?q=Delhi&appid=${apiKey}&units=metric`;
+                getWeatherData(url, "Delhi");
+            };
+            if (navigator.geolocation) { navigator.geolocation.getCurrentPosition(locationSuccess, locationError); } else { locationError(); }
+        }
+        function updateWeatherUI(data) {
+            document.getElementById('weather-icon').className = `bx ${data.icon} text-5xl text-yellow-400`;
+            document.getElementById('weather-temp').innerText = `${data.temp}°C`;
+            document.getElementById('weather-desc').innerText = data.description;
+            document.getElementById('weather-humidity').innerText = `${data.humidity}%`;
+            document.getElementById('weather-wind').innerText = `${data.wind} km/h`;
+            document.getElementById('weather-city').innerText = `${data.name}, IN`;
+        }
+        function getWeatherIcon(conditionId) {
+            if (conditionId < 300) return 'bxs-thunder-house'; if (conditionId < 500) return 'bxs-droplet-half'; if (conditionId < 600) return 'bxs-rain'; if (conditionId < 700) return 'bxs-snow'; if (conditionId < 800) return 'bxs-layer'; if (conditionId === 800) return 'bxs-sun'; if (conditionId > 800) return 'bxs-cloud'; return 'bxs-help-circle';
+        }
+        
+        function openModal(src) { document.getElementById('modal-img').src=src; document.getElementById('image-modal').classList.remove('hidden'); }
+        function closeModal() { document.getElementById('image-modal').classList.add('hidden'); }
+        function copyToClipboard(text) { navigator.clipboard.writeText(text).then(() => alert('Copied to clipboard!')); }
+        function generateDeviceCredentials() { document.getElementById('device-id').value = `pg_device_${crypto.randomUUID().slice(0, 8)}`; document.getElementById('api-key').value = `pg_key_${crypto.randomUUID().replaceAll('-', '')}`; }
+        function manualSpray() {
+            const duration = document.getElementById('spray-duration').value || 5;
+            alert(`Sprinkler activated for ${duration} seconds.`);
+            logSprinklerActivity(duration, 'Manual Trigger');
+            addNotification(`Sprinkler activated manually for ${duration}s.`);
+        }
+        function addImageToHistory(url, time) {
+            const gallery = document.getElementById('image-history-gallery');
+            if (gallery.querySelector('p')) gallery.innerHTML = '';
+            gallery.insertAdjacentHTML('afterbegin', `<div class="rounded-lg overflow-hidden shadow cursor-pointer" onclick="openModal('${url}')"><img src="${url}" class="w-full h-24 object-cover"><p class="p-1 text-xs text-center bg-gray-100 dark:bg-gray-700">${time}</p></div>`);
+        }
+        function logSprinklerActivity(duration, reason) {
+            document.getElementById('sprinkler-log-body').insertAdjacentHTML('afterbegin', `<tr><td class="p-2">${new Date().toLocaleTimeString()}</td><td>${duration}s</td><td>${reason}</td></tr>`);
+        }
+    </script>
+</body>
+</html>
